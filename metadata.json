@@ -1,6 +1,6 @@
 {
-  "name": "",
-  "description": "",
+  "name": "JM Player",
+  "description": "All-in-one mobile-first video player combining PLAYit folder & series organization, MX Player gestures, VLC 10-band EQ, KMPlayer pro tools, Zoom & Pan, web media browser/downloader, and PIN-locked vault.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }
