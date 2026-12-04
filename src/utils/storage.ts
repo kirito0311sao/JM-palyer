@@ -1,5 +1,4 @@
 import type {
-  DownloadTask,
   FolderViewMode,
   MediaItem,
   SortConfig,
@@ -13,8 +12,8 @@ const KEYS = {
   SORTS: 'jm_player_sorts_v1',
   FOLDER_MODE: 'jm_player_folder_mode_v1',
   VAULT_PIN: 'jm_player_vault_pin_v1',
-  DOWNLOADS: 'jm_player_downloads_v1',
   VIEW_LAYOUT: 'jm_player_view_layout_v1',
+  SHOW_CONTINUE: 'jm_player_show_continue_v1',
 };
 
 const DB_NAME = 'jm_player_blobs';
@@ -91,6 +90,7 @@ export function loadSortPreferences(): SortPreferencesMap {
       folderInside: parsed.folderInside || DEFAULT_SORT_PREFERENCES.folderInside,
       seriesList: parsed.seriesList || DEFAULT_SORT_PREFERENCES.seriesList,
       seriesEpisodes: parsed.seriesEpisodes || DEFAULT_SORT_PREFERENCES.seriesEpisodes,
+      music: parsed.music || DEFAULT_SORT_PREFERENCES.music,
       vault: parsed.vault || DEFAULT_SORT_PREFERENCES.vault,
     };
   } catch {
@@ -164,25 +164,6 @@ export function saveVaultPin(pin: string): void {
   }
 }
 
-export function loadDownloadHistory(): DownloadTask[] {
-  try {
-    const raw = localStorage.getItem(KEYS.DOWNLOADS);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw) as DownloadTask[];
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-}
-
-export function saveDownloadHistory(tasks: DownloadTask[]): void {
-  try {
-    localStorage.setItem(KEYS.DOWNLOADS, JSON.stringify(tasks));
-  } catch {
-    // Ignore
-  }
-}
-
 export function loadViewLayout(): 'list' | 'grid' {
   try {
     return localStorage.getItem(KEYS.VIEW_LAYOUT) === 'grid' ? 'grid' : 'list';
@@ -194,6 +175,23 @@ export function loadViewLayout(): 'list' | 'grid' {
 export function saveViewLayout(layout: 'list' | 'grid'): void {
   try {
     localStorage.setItem(KEYS.VIEW_LAYOUT, layout);
+  } catch {
+    // Ignore
+  }
+}
+
+export function loadShowContinueWatching(): boolean {
+  try {
+    const val = localStorage.getItem(KEYS.SHOW_CONTINUE);
+    return val === null ? true : val === 'true';
+  } catch {
+    return true;
+  }
+}
+
+export function saveShowContinueWatching(show: boolean): void {
+  try {
+    localStorage.setItem(KEYS.SHOW_CONTINUE, String(show));
   } catch {
     // Ignore
   }

@@ -1,6 +1,6 @@
 import { ArrowLeft, ChevronRight, Folder, FolderOpen, Layers, LayoutList } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import type { FolderViewMode, MediaItem, SortConfig, SortField } from '../types/media';
+import type { FolderViewMode, LibrarySubTab, MediaItem, SortConfig, SortField } from '../types/media';
 import {
   buildAllFlattenedFolders,
   buildFlattenedFolderVideos,
@@ -18,13 +18,14 @@ interface FoldersTabProps {
   insideSort: SortConfig;
   layout: 'list' | 'grid';
   activeMediaId?: string;
+  librarySubTab: LibrarySubTab;
+  onChangeLibrarySubTab: (next: LibrarySubTab) => void;
   onChangeFolderMode: (mode: FolderViewMode) => void;
   onChangeFolderSort: (next: SortConfig) => void;
   onChangeInsideSort: (next: SortConfig) => void;
   onChangeLayout: (next: 'list' | 'grid') => void;
   onPlay: (item: MediaItem) => void;
-  onToggleVault: (item: MediaItem) => void;
-  onDelete: (item: MediaItem) => void;
+  onOpenOptions: (item: MediaItem) => void;
 }
 
 const FOLDER_SORT_FIELDS: { value: SortField; label: string }[] = [
@@ -50,13 +51,14 @@ export function FoldersTab({
   insideSort,
   layout,
   activeMediaId,
+  librarySubTab,
+  onChangeLibrarySubTab,
   onChangeFolderMode,
   onChangeFolderSort,
   onChangeInsideSort,
   onChangeLayout,
   onPlay,
-  onToggleVault,
-  onDelete,
+  onOpenOptions,
 }: FoldersTabProps) {
   const [currentPath, setCurrentPath] = useState<string[]>([]);
 
@@ -76,6 +78,7 @@ export function FoldersTab({
   );
 
   const inSubfolder = currentPath.length > 0;
+  const showTopSubTabsHere = !(folderMode === 'layered' && layeredData.folders.length === 0);
 
   return (
     <section className="space-y-4">
@@ -104,9 +107,7 @@ export function FoldersTab({
         >
           <button
             type="button"
-            onClick={() => {
-              onChangeFolderMode('layered');
-            }}
+            onClick={() => onChangeFolderMode('layered')}
             aria-pressed={folderMode === 'layered'}
             className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap transition-colors ${
               folderMode === 'layered'
@@ -119,9 +120,7 @@ export function FoldersTab({
           </button>
           <button
             type="button"
-            onClick={() => {
-              onChangeFolderMode('all');
-            }}
+            onClick={() => onChangeFolderMode('all')}
             aria-pressed={folderMode === 'all'}
             className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap transition-colors ${
               folderMode === 'all'
@@ -181,15 +180,29 @@ export function FoldersTab({
                 sort={folderSort}
                 fields={FOLDER_SORT_FIELDS}
                 onChangeSort={onChangeFolderSort}
+                layout={layout}
+                onChangeLayout={onChangeLayout}
                 itemCountLabel={`${layeredData.folders.length} folders`}
+                librarySubTab={librarySubTab}
+                onChangeLibrarySubTab={onChangeLibrarySubTab}
               />
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+              <div
+                className={
+                  layout === 'grid'
+                    ? 'grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3'
+                    : 'space-y-2.5'
+                }
+              >
                 {layeredData.folders.map((folder) => (
                   <button
                     key={folder.key}
                     type="button"
                     onClick={() => setCurrentPath(folder.path)}
-                    className="flex items-center gap-3 p-3 rounded-2xl bg-[#111916] border border-[#10B981]/15 hover:border-[#10B981]/45 text-left transition-colors"
+                    className={
+                      layout === 'grid'
+                        ? 'flex flex-col items-start gap-2.5 p-3.5 rounded-2xl bg-[#111916] border border-[#10B981]/15 hover:border-[#10B981]/45 text-left transition-colors'
+                        : 'w-full flex items-center gap-3 p-3 rounded-2xl bg-[#111916] border border-[#10B981]/15 hover:border-[#10B981]/45 text-left transition-colors'
+                    }
                   >
                     <div className="w-12 h-12 rounded-xl bg-[#17221D] border border-[#10B981]/20 flex items-center justify-center shrink-0">
                       {folder.subfolderCount > 0 ? (
@@ -198,7 +211,7 @@ export function FoldersTab({
                         <Folder className="w-6 h-6 text-[#10B981]" aria-hidden="true" />
                       )}
                     </div>
-                    <div className="min-w-0 flex-1">
+                    <div className="min-w-0 flex-1 w-full">
                       <h3 className="text-sm font-semibold text-[#ECFDF5] truncate">{folder.name}</h3>
                       <p className="mt-0.5 text-xs text-[#94A3B8] tabular-nums truncate">
                         {folder.itemCount} {folder.itemCount === 1 ? 'video' : 'videos'}
@@ -211,7 +224,9 @@ export function FoldersTab({
                         <span aria-hidden="true">·</span> {formatBytes(folder.totalSizeBytes)}
                       </p>
                     </div>
-                    <ChevronRight className="w-4 h-4 text-[#64748B] shrink-0" aria-hidden="true" />
+                    {layout === 'list' && (
+                      <ChevronRight className="w-4 h-4 text-[#64748B] shrink-0" aria-hidden="true" />
+                    )}
                   </button>
                 ))}
               </div>
@@ -228,6 +243,8 @@ export function FoldersTab({
                 layout={layout}
                 onChangeLayout={onChangeLayout}
                 itemCountLabel={`${layeredData.files.length} files`}
+                librarySubTab={!showTopSubTabsHere ? librarySubTab : undefined}
+                onChangeLibrarySubTab={!showTopSubTabsHere ? onChangeLibrarySubTab : undefined}
               />
               <div
                 className={
@@ -243,8 +260,7 @@ export function FoldersTab({
                     layout={layout}
                     isActive={item.id === activeMediaId}
                     onPlay={onPlay}
-                    onToggleVault={onToggleVault}
-                    onDelete={onDelete}
+                    onOpenOptions={onOpenOptions}
                   />
                 ))}
               </div>
@@ -261,6 +277,8 @@ export function FoldersTab({
             layout={layout}
             onChangeLayout={onChangeLayout}
             itemCountLabel={`${flattenedVideosHere.length} combined videos`}
+            librarySubTab={librarySubTab}
+            onChangeLibrarySubTab={onChangeLibrarySubTab}
           />
           <div
             className={
@@ -276,8 +294,7 @@ export function FoldersTab({
                 layout={layout}
                 isActive={item.id === activeMediaId}
                 onPlay={onPlay}
-                onToggleVault={onToggleVault}
-                onDelete={onDelete}
+                onOpenOptions={onOpenOptions}
               />
             ))}
           </div>
@@ -289,20 +306,34 @@ export function FoldersTab({
             sort={folderSort}
             fields={FOLDER_SORT_FIELDS}
             onChangeSort={onChangeFolderSort}
+            layout={layout}
+            onChangeLayout={onChangeLayout}
             itemCountLabel={`${allFlattenedFolders.length} folders`}
+            librarySubTab={librarySubTab}
+            onChangeLibrarySubTab={onChangeLibrarySubTab}
           />
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+          <div
+            className={
+              layout === 'grid'
+                ? 'grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3'
+                : 'space-y-2.5'
+            }
+          >
             {allFlattenedFolders.map((folder) => (
               <button
                 key={folder.key}
                 type="button"
                 onClick={() => setCurrentPath(folder.path)}
-                className="flex items-center gap-3 p-3 rounded-2xl bg-[#111916] border border-[#10B981]/15 hover:border-[#10B981]/45 text-left transition-colors"
+                className={
+                  layout === 'grid'
+                    ? 'flex flex-col items-start gap-2.5 p-3.5 rounded-2xl bg-[#111916] border border-[#10B981]/15 hover:border-[#10B981]/45 text-left transition-colors'
+                    : 'w-full flex items-center gap-3 p-3 rounded-2xl bg-[#111916] border border-[#10B981]/15 hover:border-[#10B981]/45 text-left transition-colors'
+                }
               >
                 <div className="w-12 h-12 rounded-xl bg-[#17221D] border border-[#10B981]/20 flex items-center justify-center shrink-0">
                   <Folder className="w-6 h-6 text-[#10B981]" aria-hidden="true" />
                 </div>
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-1 w-full">
                   <h3 className="text-sm font-semibold text-[#ECFDF5] truncate">{folder.name}</h3>
                   <p className="text-[11px] text-[#64748B] truncate">{folder.displayPath}</p>
                   <p className="mt-0.5 text-xs text-[#94A3B8] tabular-nums truncate">
@@ -311,7 +342,9 @@ export function FoldersTab({
                     {formatBytes(folder.totalSizeBytes)}
                   </p>
                 </div>
-                <ChevronRight className="w-4 h-4 text-[#64748B] shrink-0" aria-hidden="true" />
+                {layout === 'list' && (
+                  <ChevronRight className="w-4 h-4 text-[#64748B] shrink-0" aria-hidden="true" />
+                )}
               </button>
             ))}
           </div>

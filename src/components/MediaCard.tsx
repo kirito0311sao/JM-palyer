@@ -1,14 +1,13 @@
-import { Film, Lock, Play, Trash2, Unlock } from 'lucide-react';
+import { Film, MoreVertical, Play } from 'lucide-react';
 import type { MediaItem } from '../types/media';
-import { formatBytes, formatDuration } from '../utils/libraryEngine';
+import { formatBytes, formatDuration, formatSeasonEpisodeLabel } from '../utils/libraryEngine';
 
 interface MediaCardProps {
   item: MediaItem;
   layout: 'list' | 'grid';
   isActive?: boolean;
   onPlay: (item: MediaItem) => void;
-  onToggleVault: (item: MediaItem) => void;
-  onDelete?: (item: MediaItem) => void;
+  onOpenOptions: (item: MediaItem) => void;
 }
 
 export function MediaCard({
@@ -16,11 +15,11 @@ export function MediaCard({
   layout,
   isActive,
   onPlay,
-  onToggleVault,
-  onDelete,
+  onOpenOptions,
 }: MediaCardProps) {
   const progressPct =
     item.duration > 0 ? Math.min(100, Math.round((item.lastPosition / item.duration) * 100)) : 0;
+  const seasonEpisode = formatSeasonEpisodeLabel(item);
 
   if (layout === 'grid') {
     return (
@@ -74,37 +73,24 @@ export function MediaCard({
             </h3>
             <p className="mt-1 text-xs text-[#94A3B8] tabular-nums truncate">
               {item.resolution} <span aria-hidden="true">·</span> {formatBytes(item.sizeBytes)}
+              {seasonEpisode && (
+                <>
+                  {' '}
+                  <span aria-hidden="true">·</span>{' '}
+                  <span className="text-[#D4AF37]">{seasonEpisode}</span>
+                </>
+              )}
             </p>
           </button>
 
-          <div className="flex items-center gap-1 shrink-0">
-            <button
-              type="button"
-              onClick={() => onToggleVault(item)}
-              aria-label={
-                item.isPrivate
-                  ? `Move ${item.title} out of private vault`
-                  : `Lock ${item.title} to private vault`
-              }
-              className="min-h-[40px] min-w-[40px] rounded-xl flex items-center justify-center text-[#94A3B8] hover:text-[#D4AF37] hover:bg-[#17221D] transition-colors"
-            >
-              {item.isPrivate ? (
-                <Unlock className="w-4 h-4 text-[#D4AF37]" aria-hidden="true" />
-              ) : (
-                <Lock className="w-4 h-4" aria-hidden="true" />
-              )}
-            </button>
-            {onDelete && item.sourceOrigin !== 'builtin' && (
-              <button
-                type="button"
-                onClick={() => onDelete(item)}
-                aria-label={`Delete ${item.title}`}
-                className="min-h-[40px] min-w-[40px] rounded-xl flex items-center justify-center text-[#94A3B8] hover:text-rose-400 hover:bg-[#17221D] transition-colors"
-              >
-                <Trash2 className="w-4 h-4" aria-hidden="true" />
-              </button>
-            )}
-          </div>
+          <button
+            type="button"
+            onClick={() => onOpenOptions(item)}
+            aria-label={`More options for ${item.title}`}
+            className="min-h-[40px] min-w-[40px] rounded-xl flex items-center justify-center text-[#94A3B8] hover:text-[#ECFDF5] hover:bg-[#17221D] shrink-0 transition-colors"
+          >
+            <MoreVertical className="w-4 h-4" aria-hidden="true" />
+          </button>
         </div>
       </div>
     );
@@ -152,10 +138,10 @@ export function MediaCard({
             <span>{item.resolution}</span>
             <span aria-hidden="true">·</span>
             <span>{formatBytes(item.sizeBytes)}</span>
-            {progressPct > 0 && (
+            {seasonEpisode && (
               <>
                 <span aria-hidden="true">·</span>
-                <span className="text-[#10B981]">{progressPct}% watched</span>
+                <span className="text-[#D4AF37] truncate">{seasonEpisode}</span>
               </>
             )}
           </div>
@@ -165,34 +151,14 @@ export function MediaCard({
         </div>
       </button>
 
-      <div className="flex items-center gap-1 shrink-0">
-        <button
-          type="button"
-          onClick={() => onToggleVault(item)}
-          aria-label={
-            item.isPrivate
-              ? `Move ${item.title} out of private vault`
-              : `Lock ${item.title} to private vault`
-          }
-          className="min-h-[44px] min-w-[44px] rounded-xl flex items-center justify-center text-[#94A3B8] hover:text-[#D4AF37] hover:bg-[#17221D] transition-colors"
-        >
-          {item.isPrivate ? (
-            <Unlock className="w-4 h-4 text-[#D4AF37]" aria-hidden="true" />
-          ) : (
-            <Lock className="w-4 h-4" aria-hidden="true" />
-          )}
-        </button>
-        {onDelete && item.sourceOrigin !== 'builtin' && (
-          <button
-            type="button"
-            onClick={() => onDelete(item)}
-            aria-label={`Delete ${item.title}`}
-            className="min-h-[44px] min-w-[44px] rounded-xl flex items-center justify-center text-[#94A3B8] hover:text-rose-400 hover:bg-[#17221D] transition-colors"
-          >
-            <Trash2 className="w-4 h-4" aria-hidden="true" />
-          </button>
-        )}
-      </div>
+      <button
+        type="button"
+        onClick={() => onOpenOptions(item)}
+        aria-label={`More options for ${item.title}`}
+        className="min-h-[44px] min-w-[44px] rounded-xl flex items-center justify-center text-[#94A3B8] hover:text-[#ECFDF5] hover:bg-[#17221D] shrink-0 transition-colors"
+      >
+        <MoreVertical className="w-4 h-4" aria-hidden="true" />
+      </button>
     </div>
   );
 }

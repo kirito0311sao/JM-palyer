@@ -18,8 +18,7 @@ interface VaultTabProps {
   onChangeSort: (next: SortConfig) => void;
   onChangeLayout: (next: 'list' | 'grid') => void;
   onPlay: (item: MediaItem) => void;
-  onToggleVault: (item: MediaItem) => void;
-  onDelete: (item: MediaItem) => void;
+  onOpenOptions: (item: MediaItem) => void;
 }
 
 const VAULT_SORT_FIELDS: { value: SortField; label: string }[] = [
@@ -42,8 +41,7 @@ export function VaultTab({
   onChangeSort,
   onChangeLayout,
   onPlay,
-  onToggleVault,
-  onDelete,
+  onOpenOptions,
 }: VaultTabProps) {
   const [pinInput, setPinInput] = useState('');
   const [errorText, setErrorText] = useState('');
@@ -52,116 +50,112 @@ export function VaultTab({
 
   if (!vaultPin) {
     return (
-      <section className="max-w-md mx-auto py-8">
-        <div className="rounded-2xl bg-[#111916] border border-[#10B981]/25 p-6 text-center space-y-4">
-          <div className="w-14 h-14 mx-auto rounded-2xl bg-[#17221D] border border-[#D4AF37]/30 flex items-center justify-center">
-            <KeyRound className="w-7 h-7 text-[#D4AF37]" aria-hidden="true" />
-          </div>
-          <div>
-            <h2 className="text-lg font-bold text-[#ECFDF5]">Create Private Vault PIN</h2>
-            <p className="mt-1 text-xs text-[#94A3B8]">
-              Set a 4-digit PIN to hide private videos from Videos, Folders, and Series tabs.
-            </p>
-          </div>
-
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (!/^\d{4}$/.test(pinInput)) {
-                setErrorText('Enter exactly 4 digits.');
-                return;
-              }
-              setErrorText('');
-              onSetPin(pinInput);
-              setPinInput('');
-            }}
-            className="space-y-3"
-          >
-            <input
-              type="password"
-              inputMode="numeric"
-              maxLength={4}
-              value={pinInput}
-              onChange={(e) => setPinInput(e.target.value.replace(/\D/g, '').slice(0, 4))}
-              placeholder="4-digit PIN (e.g. 1234)"
-              aria-label="Create 4-digit vault PIN"
-              className="w-full h-12 text-center tracking-[0.5em] font-mono text-lg rounded-xl bg-[#060807] border border-[#10B981]/25 text-[#ECFDF5] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]"
-            />
-            {errorText && <p className="text-xs text-rose-400">{errorText}</p>}
-            <button
-              type="submit"
-              className="w-full min-h-[44px] rounded-xl bg-[#10B981] text-[#060807] font-semibold text-sm hover:bg-[#059669] transition-colors"
-            >
-              Enable Private Vault
-            </button>
-          </form>
+      <div className="rounded-2xl bg-[#111916] border border-[#10B981]/25 p-5 text-center space-y-4">
+        <div className="w-12 h-12 mx-auto rounded-2xl bg-[#17221D] border border-[#D4AF37]/30 flex items-center justify-center">
+          <KeyRound className="w-6 h-6 text-[#D4AF37]" aria-hidden="true" />
         </div>
-      </section>
+        <div>
+          <h3 className="text-base font-bold text-[#ECFDF5]">Create Private Vault PIN</h3>
+          <p className="mt-1 text-xs text-[#94A3B8]">
+            Set a 4-digit PIN to hide private videos from Library, Folders, Series, and Music.
+          </p>
+        </div>
+
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!/^\d{4}$/.test(pinInput)) {
+              setErrorText('Enter exactly 4 digits.');
+              return;
+            }
+            setErrorText('');
+            onSetPin(pinInput);
+            setPinInput('');
+          }}
+          className="space-y-3 max-w-xs mx-auto"
+        >
+          <input
+            type="password"
+            inputMode="numeric"
+            maxLength={4}
+            value={pinInput}
+            onChange={(e) => setPinInput(e.target.value.replace(/\D/g, '').slice(0, 4))}
+            placeholder="4-digit PIN (e.g. 1234)"
+            aria-label="Create 4-digit vault PIN"
+            className="w-full h-11 text-center tracking-[0.5em] font-mono text-base rounded-xl bg-[#060807] border border-[#10B981]/25 text-[#ECFDF5] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]"
+          />
+          {errorText && <p className="text-xs text-rose-400">{errorText}</p>}
+          <button
+            type="submit"
+            className="w-full min-h-[44px] rounded-xl bg-[#10B981] text-[#060807] font-semibold text-sm hover:bg-[#059669] transition-colors"
+          >
+            Enable Private Vault
+          </button>
+        </form>
+      </div>
     );
   }
 
   if (!isUnlocked) {
     return (
-      <section className="max-w-md mx-auto py-8">
-        <div className="rounded-2xl bg-[#111916] border border-[#D4AF37]/30 p-6 text-center space-y-4">
-          <div className="w-14 h-14 mx-auto rounded-2xl bg-[#17221D] border border-[#D4AF37]/30 flex items-center justify-center">
-            <Lock className="w-7 h-7 text-[#D4AF37]" aria-hidden="true" />
-          </div>
-          <div>
-            <h2 className="text-lg font-bold text-[#ECFDF5]">Private Vault Locked</h2>
-            <p className="mt-1 text-xs text-[#94A3B8]">
-              Enter your 4-digit PIN to access hidden media ({items.length} locked).
-            </p>
-          </div>
-
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              const ok = onUnlock(pinInput);
-              if (!ok) {
-                setErrorText('Incorrect PIN. Please try again.');
-              } else {
-                setErrorText('');
-                setPinInput('');
-              }
-            }}
-            className="space-y-3"
-          >
-            <input
-              type="password"
-              inputMode="numeric"
-              maxLength={4}
-              value={pinInput}
-              onChange={(e) => {
-                setErrorText('');
-                setPinInput(e.target.value.replace(/\D/g, '').slice(0, 4));
-              }}
-              placeholder="••••"
-              aria-label="Enter 4-digit vault PIN"
-              className="w-full h-12 text-center tracking-[0.5em] font-mono text-lg rounded-xl bg-[#060807] border border-[#10B981]/25 text-[#ECFDF5] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]"
-            />
-            {errorText && <p className="text-xs text-rose-400">{errorText}</p>}
-            <button
-              type="submit"
-              className="w-full min-h-[44px] rounded-xl bg-[#D4AF37] text-[#060807] font-semibold text-sm hover:brightness-110 transition-all"
-            >
-              Unlock Vault
-            </button>
-          </form>
+      <div className="rounded-2xl bg-[#111916] border border-[#D4AF37]/30 p-5 text-center space-y-4">
+        <div className="w-12 h-12 mx-auto rounded-2xl bg-[#17221D] border border-[#D4AF37]/30 flex items-center justify-center">
+          <Lock className="w-6 h-6 text-[#D4AF37]" aria-hidden="true" />
         </div>
-      </section>
+        <div>
+          <h3 className="text-base font-bold text-[#ECFDF5]">Private Vault Locked</h3>
+          <p className="mt-1 text-xs text-[#94A3B8]">
+            Enter your 4-digit PIN to access hidden media ({items.length} locked).
+          </p>
+        </div>
+
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            const ok = onUnlock(pinInput);
+            if (!ok) {
+              setErrorText('Incorrect PIN. Please try again.');
+            } else {
+              setErrorText('');
+              setPinInput('');
+            }
+          }}
+          className="space-y-3 max-w-xs mx-auto"
+        >
+          <input
+            type="password"
+            inputMode="numeric"
+            maxLength={4}
+            value={pinInput}
+            onChange={(e) => {
+              setErrorText('');
+              setPinInput(e.target.value.replace(/\D/g, '').slice(0, 4));
+            }}
+            placeholder="••••"
+            aria-label="Enter 4-digit vault PIN"
+            className="w-full h-11 text-center tracking-[0.5em] font-mono text-base rounded-xl bg-[#060807] border border-[#10B981]/25 text-[#ECFDF5] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]"
+          />
+          {errorText && <p className="text-xs text-rose-400">{errorText}</p>}
+          <button
+            type="submit"
+            className="w-full min-h-[44px] rounded-xl bg-[#D4AF37] text-[#060807] font-semibold text-sm hover:brightness-110 transition-all"
+          >
+            Unlock Vault
+          </button>
+        </form>
+      </div>
     );
   }
 
   return (
-    <section className="space-y-4">
+    <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
           <ShieldCheck className="w-5 h-5 text-[#10B981]" aria-hidden="true" />
           <div>
-            <h2 className="text-base font-bold text-[#ECFDF5]">Private Vault Unlocked</h2>
+            <h3 className="text-sm font-bold text-[#ECFDF5]">Private Vault Unlocked</h3>
             <p className="text-xs text-[#94A3B8]">
-              Use the lock button on any video card to move videos into or out of the Vault.
+              Use the 3-dot menu on any video card to move videos into or out of the Vault.
             </p>
           </div>
         </div>
@@ -186,10 +180,10 @@ export function VaultTab({
       />
 
       {sortedVaultItems.length === 0 ? (
-        <div className="rounded-2xl bg-[#111916] border border-[#10B981]/15 p-8 text-center">
+        <div className="rounded-2xl bg-[#111916] border border-[#10B981]/15 p-6 text-center">
           <p className="text-sm font-medium text-[#ECFDF5]">Your Private Vault is empty</p>
           <p className="mt-1 text-xs text-[#94A3B8]">
-            Tap the lock icon on any video in Videos, Folders, or Series to hide it here.
+            Tap the 3-dot menu on any video in Library to move it here.
           </p>
         </div>
       ) : (
@@ -207,12 +201,11 @@ export function VaultTab({
               layout={layout}
               isActive={item.id === activeMediaId}
               onPlay={onPlay}
-              onToggleVault={onToggleVault}
-              onDelete={onDelete}
+              onOpenOptions={onOpenOptions}
             />
           ))}
         </div>
       )}
-    </section>
+    </div>
   );
 }

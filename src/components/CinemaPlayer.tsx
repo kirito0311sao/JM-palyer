@@ -35,6 +35,7 @@ import {
 interface CinemaPlayerProps {
   media: MediaItem | null;
   mode: 'full' | 'mini';
+  initialAudioOnly?: boolean;
   onChangeMode: (mode: 'full' | 'mini') => void;
   onClose: () => void;
   onNext?: () => void;
@@ -48,6 +49,7 @@ interface CinemaPlayerProps {
 export function CinemaPlayer({
   media,
   mode,
+  initialAudioOnly,
   onChangeMode,
   onClose,
   onNext,
@@ -148,6 +150,7 @@ export function CinemaPlayer({
     setLoopB(null);
     setZoom(1.0);
     setPan({ x: 0, y: 0 });
+    setIsAudioOnly(Boolean(initialAudioOnly || media.isAudioOnly || media.mimeType.startsWith('audio/')));
     setActiveSubtitleId(media.subtitles[0]?.id || null);
 
     if (hlsRef.current) {

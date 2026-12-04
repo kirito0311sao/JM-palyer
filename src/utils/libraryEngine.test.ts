@@ -4,6 +4,7 @@ import {
   buildAllFlattenedFolders,
   buildFlattenedFolderVideos,
   buildLayeredFolderContents,
+  formatSeasonEpisodeLabel,
   groupMediaIntoSeries,
   parseSeriesInfo,
   sortMediaItems,
@@ -26,6 +27,7 @@ function makeItem(overrides: Partial<MediaItem>): MediaItem {
     src: '/samples/solo_leveling_ep01.mp4',
     lastPosition: overrides.lastPosition ?? 0,
     isPrivate: false,
+    customSeriesName: overrides.customSeriesName,
     bookmarks: [],
     subtitles: [],
     sourceOrigin: 'builtin',
@@ -146,4 +148,30 @@ test('zoomPan clamps zoom and pan boundaries cleanly', () => {
   assert.deepEqual(clampPanOffset({ x: 100, y: 100 }, 1.0, { width: 400, height: 300 }), { x: 0, y: 0 });
   const clamped = clampPanOffset({ x: 999, y: -999 }, 2.0, { width: 400, height: 300 });
   assert.deepEqual(clamped, { x: 200, y: -150 });
+});
+
+test('groupMediaIntoSeries honors customSeriesName assignment and formatSeasonEpisodeLabel', () => {
+  const items = [
+    makeItem({
+      id: 'm1',
+      title: 'Bonus Clip',
+      filename: 'Bonus_Clip.mp4',
+      customSeriesName: 'Solo Leveling',
+    }),
+    makeItem({
+      id: 'm2',
+      title: 'Solo Leveling S01E01',
+      filename: 'Solo Leveling S01E01.mp4',
+    }),
+  ];
+  const groups = groupMediaIntoSeries(
+    items,
+    { field: 'name', direction: 'asc' },
+    { field: 'episode', direction: 'asc' }
+  );
+  assert.equal(groups.length, 1);
+  assert.equal(groups[0].name, 'Solo Leveling');
+  assert.equal(groups[0].items.length, 2);
+  assert.equal(formatSeasonEpisodeLabel(items[1]), 'Solo Leveling · S01E01');
+  assert.equal(formatSeasonEpisodeLabel(items[0]), 'Solo Leveling');
 });

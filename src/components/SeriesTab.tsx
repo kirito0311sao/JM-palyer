@@ -1,6 +1,6 @@
 import { ArrowLeft, ChevronRight, Clapperboard, Film } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import type { MediaItem, SortConfig, SortField } from '../types/media';
+import type { LibrarySubTab, MediaItem, SortConfig, SortField } from '../types/media';
 import { formatBytes, formatDuration, groupMediaIntoSeries } from '../utils/libraryEngine';
 import { MediaCard } from './MediaCard';
 import { SortControlBar } from './SortControlBar';
@@ -11,12 +11,13 @@ interface SeriesTabProps {
   seriesEpisodesSort: SortConfig;
   layout: 'list' | 'grid';
   activeMediaId?: string;
+  librarySubTab: LibrarySubTab;
+  onChangeLibrarySubTab: (next: LibrarySubTab) => void;
   onChangeSeriesListSort: (next: SortConfig) => void;
   onChangeSeriesEpisodesSort: (next: SortConfig) => void;
   onChangeLayout: (next: 'list' | 'grid') => void;
   onPlay: (item: MediaItem) => void;
-  onToggleVault: (item: MediaItem) => void;
-  onDelete: (item: MediaItem) => void;
+  onOpenOptions: (item: MediaItem) => void;
 }
 
 const SERIES_LIST_SORT_FIELDS: { value: SortField; label: string }[] = [
@@ -42,12 +43,13 @@ export function SeriesTab({
   seriesEpisodesSort,
   layout,
   activeMediaId,
+  librarySubTab,
+  onChangeLibrarySubTab,
   onChangeSeriesListSort,
   onChangeSeriesEpisodesSort,
   onChangeLayout,
   onPlay,
-  onToggleVault,
-  onDelete,
+  onOpenOptions,
 }: SeriesTabProps) {
   const [selectedSeriesId, setSelectedSeriesId] = useState<string | null>(null);
 
@@ -92,6 +94,8 @@ export function SeriesTab({
           layout={layout}
           onChangeLayout={onChangeLayout}
           itemCountLabel={`${activeGroup.items.length} items`}
+          librarySubTab={librarySubTab}
+          onChangeLibrarySubTab={onChangeLibrarySubTab}
         />
 
         <div
@@ -108,8 +112,7 @@ export function SeriesTab({
               layout={layout}
               isActive={item.id === activeMediaId}
               onPlay={onPlay}
-              onToggleVault={onToggleVault}
-              onDelete={onDelete}
+              onOpenOptions={onOpenOptions}
             />
           ))}
         </div>
@@ -131,22 +134,40 @@ export function SeriesTab({
         sort={seriesListSort}
         fields={SERIES_LIST_SORT_FIELDS}
         onChangeSort={onChangeSeriesListSort}
+        layout={layout}
+        onChangeLayout={onChangeLayout}
         itemCountLabel={`${seriesGroups.length} groups`}
+        librarySubTab={librarySubTab}
+        onChangeLibrarySubTab={onChangeLibrarySubTab}
       />
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+      <div
+        className={
+          layout === 'grid'
+            ? 'grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3'
+            : 'space-y-2.5'
+        }
+      >
         {seriesGroups.map((group) => (
           <button
             key={group.id}
             type="button"
             onClick={() => setSelectedSeriesId(group.id)}
-            className={`group flex items-center gap-3 p-3 rounded-2xl bg-[#111916] border text-left transition-colors ${
+            className={`group rounded-2xl bg-[#111916] border text-left transition-colors ${
+              layout === 'grid'
+                ? 'flex flex-col overflow-hidden'
+                : 'w-full flex items-center gap-3 p-3'
+            } ${
               group.isOtherBucket
                 ? 'border-[#D4AF37]/25 hover:border-[#D4AF37]/60'
                 : 'border-[#10B981]/20 hover:border-[#10B981]/50'
             }`}
           >
-            <div className="relative w-24 aspect-video rounded-xl overflow-hidden bg-[#060807] shrink-0">
+            <div
+              className={`relative bg-[#060807] shrink-0 overflow-hidden ${
+                layout === 'grid' ? 'w-full aspect-video' : 'w-24 aspect-video rounded-xl'
+              }`}
+            >
               {group.poster ? (
                 <img
                   src={group.poster}
@@ -173,7 +194,7 @@ export function SeriesTab({
               </span>
             </div>
 
-            <div className="min-w-0 flex-1">
+            <div className={layout === 'grid' ? 'p-3 min-w-0 w-full' : 'min-w-0 flex-1'}>
               <h3 className="text-sm font-semibold text-[#ECFDF5] truncate">{group.name}</h3>
               <p className="mt-1 text-xs text-[#94A3B8] tabular-nums truncate">
                 {group.isOtherBucket ? 'Standalone & unmatched' : 'Auto-grouped series'}
@@ -183,7 +204,9 @@ export function SeriesTab({
                 {formatBytes(group.totalSizeBytes)}
               </p>
             </div>
-            <ChevronRight className="w-4 h-4 text-[#64748B] shrink-0" aria-hidden="true" />
+            {layout === 'list' && (
+              <ChevronRight className="w-4 h-4 text-[#64748B] shrink-0" aria-hidden="true" />
+            )}
           </button>
         ))}
       </div>

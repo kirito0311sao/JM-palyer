@@ -12,6 +12,7 @@ export const DEFAULT_SORT_PREFERENCES: SortPreferencesMap = {
   folderInside: { field: 'name', direction: 'asc' },
   seriesList: { field: 'name', direction: 'asc' },
   seriesEpisodes: { field: 'episode', direction: 'asc' },
+  music: { field: 'name', direction: 'asc' },
   vault: { field: 'date', direction: 'desc' },
 };
 
@@ -162,6 +163,28 @@ export function groupMediaIntoSeries(
   const otherItems: MediaItem[] = [];
 
   for (const item of items) {
+    const manualSeries = item.customSeriesName?.trim();
+    if (manualSeries === '__other__') {
+      otherItems.push(item);
+      continue;
+    }
+    if (manualSeries) {
+      const normalizedManual = normalizeSeriesTitle(manualSeries);
+      const key = normalizedManual.toLowerCase();
+      const existing = buckets.get(key);
+      if (existing) {
+        existing.items.push(item);
+        existing.explicitCount += 1;
+      } else {
+        buckets.set(key, {
+          displayName: normalizedManual,
+          items: [item],
+          explicitCount: 1,
+        });
+      }
+      continue;
+    }
+
     const parsed = parseSeriesInfo(item.filename || item.title);
     if (parsed.seriesName && parsed.hasExplicitEpisode) {
       const key = parsed.seriesName.toLowerCase();
@@ -359,4 +382,20 @@ export function formatBytes(bytes: number): string {
     idx += 1;
   }
   return `${value >= 10 || idx === 0 ? value.toFixed(0) : value.toFixed(1)} ${units[idx]}`;
+}
+
+export function formatSeasonEpisodeLabel(item: MediaItem): string | null {
+  const parsed = parseSeriesInfo(item.filename || item.title);
+  if (parsed.hasExplicitEpisode && parsed.episode > 0) {
+    const s = String(Math.max(1, parsed.season)).padStart(2, '0');
+    const e = String(parsed.episode).padStart(2, '0');
+    const name = item.customSeriesName && item.customSeriesName !== '__other__'
+      ? item.customSeriesName
+      : parsed.seriesName;
+    return name ? `${name} · S${s}E${e}` : `S${s}E${e}`;
+  }
+  if (item.customSeriesName && item.customSeriesName !== '__other__') {
+    return item.customSeriesName;
+  }
+  return null;
 }

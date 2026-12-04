@@ -12,12 +12,14 @@ export type SortScopeKey =
   | 'folderInside'
   | 'seriesList'
   | 'seriesEpisodes'
+  | 'music'
   | 'vault';
 
 export type SortPreferencesMap = Record<SortScopeKey, SortConfig>;
 
 export type FolderViewMode = 'layered' | 'all';
-export type MainTab = 'videos' | 'folders' | 'series' | 'browser' | 'vault';
+export type LibrarySubTab = 'videos' | 'folders' | 'series';
+export type MainTab = 'library' | 'music' | 'browse' | 'settings';
 
 export interface BookmarkItem {
   id: string;
@@ -62,9 +64,10 @@ export interface MediaItem {
   lastPosition: number;
   isPrivate: boolean;
   isAudioOnly?: boolean;
+  customSeriesName?: string;
   bookmarks: BookmarkItem[];
   subtitles: SubtitleTrack[];
-  sourceOrigin: 'builtin' | 'local' | 'downloaded' | 'stream';
+  sourceOrigin: 'builtin' | 'local' | 'stream';
   dbBlobKey?: string;
 }
 

@@ -1,64 +1,66 @@
-import { Clapperboard, Film, Folder, Globe, Lock, Plus } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import type { DiscoveredMediaCandidate } from '../server';
-import { BrowserTab } from './components/BrowserTab';
+import { Film, FolderSearch, Music2, Settings } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
 import { CinemaPlayer } from './components/CinemaPlayer';
+import { DeviceBrowseTab } from './components/DeviceBrowseTab';
 import { FoldersTab } from './components/FoldersTab';
+import { MediaActionSheet } from './components/MediaActionSheet';
+import { MusicTab } from './components/MusicTab';
 import { SeriesTab } from './components/SeriesTab';
-import { VaultTab } from './components/VaultTab';
+import { SettingsTab } from './components/SettingsTab';
 import { VideosTab } from './components/VideosTab';
 import type {
-  BookmarkItem,
-  DownloadTask,
   FolderViewMode,
+  LibrarySubTab,
   MainTab,
   MediaItem,
   SortConfig,
   SortPreferencesMap,
   SortScopeKey,
-  SubtitleTrack,
 } from './types/media';
+import { groupMediaIntoSeries } from './utils/libraryEngine';
 import { BUILTIN_SAMPLE_LIBRARY } from './utils/sampleCatalog';
 import {
   deleteMediaBlob,
-  loadDownloadHistory,
   loadFolderViewMode,
   loadMediaBlobUrl,
   loadSavedLibrary,
+  loadShowContinueWatching,
   loadSortPreferences,
   loadVaultPin,
   loadViewLayout,
-  saveDownloadHistory,
   saveFolderViewMode,
   saveLibrary,
   saveMediaBlob,
+  saveShowContinueWatching,
   saveSortPreferences,
   saveVaultPin,
   saveViewLayout,
 } from './utils/storage';
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState<MainTab>('videos');
+  const [activeTab, setActiveTab] = useState<MainTab>('library');
+  const [librarySubTab, setLibrarySubTab] = useState<LibrarySubTab>('videos');
   const [library, setLibrary] = useState<MediaItem[]>(() => loadSavedLibrary(BUILTIN_SAMPLE_LIBRARY));
   const [sorts, setSorts] = useState<SortPreferencesMap>(() => loadSortPreferences());
   const [folderMode, setFolderMode] = useState<FolderViewMode>(() => loadFolderViewMode());
   const [layout, setLayout] = useState<'list' | 'grid'>(() => loadViewLayout());
+  const [showContinueWatching, setShowContinueWatching] = useState<boolean>(() =>
+    loadShowContinueWatching()
+  );
 
-  // Vault state
+  // Vault state (accessible via Settings only)
   const [vaultPin, setVaultPin] = useState<string | null>(() => loadVaultPin());
   const [vaultUnlocked, setVaultUnlocked] = useState(false);
 
   // Player state
   const [activeMediaId, setActiveMediaId] = useState<string | null>(null);
-  const [ephemeralStreamMedia, setEphemeralStreamMedia] = useState<MediaItem | null>(null);
   const [playerMode, setPlayerMode] = useState<'full' | 'mini'>('full');
+  const [openAsAudioOnly, setOpenAsAudioOnly] = useState(false);
 
-  // Downloads state
-  const [downloads, setDownloads] = useState<DownloadTask[]>(() => loadDownloadHistory());
+  // 3-dot Action Menu target
+  const [actionTargetItem, setActionTargetItem] = useState<MediaItem | null>(null);
 
-  const quickImportRef = useRef<HTMLInputElement>(null);
-
-  // Rehydrate IndexedDB blob URLs for imported/downloaded offline media
+  // Rehydrate IndexedDB blob URLs for imported offline media
   useEffect(() => {
     let active = true;
     async function rehydrate() {
@@ -81,14 +83,10 @@ export default function App() {
     };
   }, []);
 
-  // Persist library & downloads
+  // Persist library
   useEffect(() => {
     saveLibrary(library);
   }, [library]);
-
-  useEffect(() => {
-    saveDownloadHistory(downloads);
-  }, [downloads]);
 
   function updateScopeSort(scope: SortScopeKey, next: SortConfig) {
     setSorts((prev) => {
@@ -108,47 +106,35 @@ export default function App() {
     saveViewLayout(next);
   }
 
+  function handleToggleContinueWatching(next: boolean) {
+    setShowContinueWatching(next);
+    saveShowContinueWatching(next);
+  }
+
   const publicLibrary = useMemo(() => library.filter((i) => !i.isPrivate), [library]);
   const vaultLibrary = useMemo(() => library.filter((i) => i.isPrivate), [library]);
 
-  const activeMedia = useMemo(() => {
-    if (ephemeralStreamMedia && ephemeralStreamMedia.id === activeMediaId) {
-      return ephemeralStreamMedia;
-    }
-    return library.find((i) => i.id === activeMediaId) || null;
-  }, [library, activeMediaId, ephemeralStreamMedia]);
+  const availableSeriesNames = useMemo(
+    () =>
+      groupMediaIntoSeries(publicLibrary, sorts.seriesList, sorts.seriesEpisodes)
+        .filter((g) => !g.isOtherBucket)
+        .map((g) => g.name),
+    [publicLibrary, sorts.seriesList, sorts.seriesEpisodes]
+  );
 
-  function handlePlayItem(item: MediaItem) {
-    setEphemeralStreamMedia(null);
+  const activeMedia = useMemo(
+    () => library.find((i) => i.id === activeMediaId) || null,
+    [library, activeMediaId]
+  );
+
+  function handlePlayItem(item: MediaItem, audioOnly = false) {
+    setOpenAsAudioOnly(audioOnly);
     setActiveMediaId(item.id);
     setPlayerMode('full');
   }
 
-  function handlePlayStreamUrl(url: string, title: string) {
-    const streamItem: MediaItem = {
-      id: `stream_${Date.now()}`,
-      title: title || 'Web Stream',
-      filename: `${title || 'stream'}.mp4`,
-      folderPath: ['Streams'],
-      duration: 0,
-      sizeBytes: 0,
-      addedAt: Date.now(),
-      resolution: 'Web Stream',
-      mimeType: url.includes('.m3u8') ? 'application/vnd.apple.mpegurl' : 'video/mp4',
-      src: url,
-      lastPosition: 0,
-      isPrivate: false,
-      bookmarks: [],
-      subtitles: [],
-      sourceOrigin: 'stream',
-    };
-    setEphemeralStreamMedia(streamItem);
-    setActiveMediaId(streamItem.id);
-    setPlayerMode('full');
-  }
-
-  async function handleImportFiles(fileList: FileList | null) {
-    if (!fileList || fileList.length === 0) return;
+  async function handleImportFiles(fileList: FileList | null): Promise<MediaItem[]> {
+    if (!fileList || fileList.length === 0) return [];
     const imported: MediaItem[] = [];
 
     for (const file of Array.from(fileList)) {
@@ -163,13 +149,13 @@ export default function App() {
       const relPath = (file as File & { webkitRelativePath?: string }).webkitRelativePath;
       const segments = relPath
         ? relPath.split('/').slice(0, -1).filter(Boolean)
-        : ['Device Imports'];
+        : [file.type.startsWith('audio/') ? 'Music' : 'Device Storage'];
 
       imported.push({
         id,
         title: file.name.replace(/\.[^.]+$/, ''),
         filename: file.name,
-        folderPath: segments.length > 0 ? segments : ['Device Imports'],
+        folderPath: segments.length > 0 ? segments : ['Device Storage'],
         duration: 0,
         sizeBytes: file.size,
         addedAt: Date.now(),
@@ -178,6 +164,7 @@ export default function App() {
         src: blobUrl,
         lastPosition: 0,
         isPrivate: false,
+        isAudioOnly: file.type.startsWith('audio/'),
         bookmarks: [],
         subtitles: [],
         sourceOrigin: 'local',
@@ -188,154 +175,19 @@ export default function App() {
     if (imported.length > 0) {
       setLibrary((prev) => [...imported, ...prev]);
     }
+    return imported;
   }
 
-  async function executeDownloadTask(task: DownloadTask) {
-    setDownloads((prev) =>
-      prev.map((d) => (d.id === task.id ? { ...d, status: 'downloading', message: undefined } : d))
+  function handleRenameMedia(item: MediaItem, newTitle: string) {
+    setLibrary((prev) =>
+      prev.map((m) => (m.id === item.id ? { ...m, title: newTitle } : m))
     );
-
-    try {
-      const isSameOrigin = task.mediaUrl.startsWith(window.location.origin);
-      const fetchEndpoint = isSameOrigin
-        ? task.mediaUrl
-        : `/api/media/download?url=${encodeURIComponent(task.mediaUrl)}&filename=${encodeURIComponent(
-            task.filename
-          )}`;
-
-      const response = await fetch(fetchEndpoint);
-      if (!response.ok) {
-        const errText = await response.text().catch(() => '');
-        throw new Error(errText || `Download failed (${response.status})`);
-      }
-
-      const contentLength = Number(response.headers.get('content-length') || 0);
-      const reader = response.body?.getReader();
-      const chunks: BlobPart[] = [];
-      let loaded = 0;
-
-      if (reader) {
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          chunks.push(value);
-          loaded += value.byteLength;
-          setDownloads((prev) =>
-            prev.map((d) =>
-              d.id === task.id
-                ? { ...d, loadedBytes: loaded, totalBytes: contentLength || d.totalBytes }
-                : d
-            )
-          );
-        }
-      }
-
-      const blob = new Blob(chunks, { type: task.mimeType || 'video/mp4' });
-      const mediaId = `dl_media_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-      const blobKey = `blob_${mediaId}`;
-      await saveMediaBlob(blobKey, blob);
-      const blobUrl = URL.createObjectURL(blob);
-
-      const newMedia: MediaItem = {
-        id: mediaId,
-        title: task.title,
-        filename: task.filename,
-        folderPath: ['Downloads', 'Web Saved'],
-        duration: 0,
-        sizeBytes: blob.size,
-        addedAt: Date.now(),
-        resolution: task.format,
-        mimeType: task.mimeType || 'video/mp4',
-        src: blobUrl,
-        lastPosition: 0,
-        isPrivate: false,
-        bookmarks: [],
-        subtitles: [],
-        sourceOrigin: 'downloaded',
-        dbBlobKey: blobKey,
-      };
-
-      setLibrary((prev) => [newMedia, ...prev]);
-      setDownloads((prev) =>
-        prev.map((d) =>
-          d.id === task.id
-            ? {
-                ...d,
-                status: 'completed',
-                loadedBytes: blob.size,
-                totalBytes: blob.size,
-                savedMediaId: mediaId,
-              }
-            : d
-        )
-      );
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Download error';
-      setDownloads((prev) =>
-        prev.map((d) => (d.id === task.id ? { ...d, status: 'error', message: msg } : d))
-      );
-    }
   }
 
-  function handleStartDownload(candidate: DiscoveredMediaCandidate, pageUrl: string) {
-    if (!candidate.downloadable) {
-      // Save HLS manifest as a playable stream item inside Downloads/Streams
-      const mediaId = `stream_saved_${Date.now()}`;
-      const savedStream: MediaItem = {
-        id: mediaId,
-        title: candidate.title,
-        filename: `${candidate.title}.m3u8`,
-        folderPath: ['Downloads', 'Web Streams'],
-        duration: 0,
-        sizeBytes: 0,
-        addedAt: Date.now(),
-        resolution: 'HLS',
-        mimeType: candidate.mimeType,
-        src: candidate.url,
-        lastPosition: 0,
-        isPrivate: false,
-        bookmarks: [],
-        subtitles: [],
-        sourceOrigin: 'stream',
-      };
-      setLibrary((prev) => [savedStream, ...prev]);
-      setDownloads((prev) => [
-        {
-          id: `dl_${Date.now()}`,
-          pageUrl,
-          mediaUrl: candidate.url,
-          title: candidate.title,
-          filename: savedStream.filename,
-          format: candidate.format,
-          mimeType: candidate.mimeType,
-          loadedBytes: 0,
-          status: 'completed',
-          savedMediaId: mediaId,
-          createdAt: Date.now(),
-        },
-        ...prev,
-      ]);
-      return;
-    }
-
-    const ext = candidate.format.toLowerCase() === 'webm' ? 'webm' : 'mp4';
-    const filename = `${candidate.title.replace(/[^a-zA-Z0-9._ -]/g, '_')}.${ext}`;
-    const task: DownloadTask = {
-      id: `dl_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-      pageUrl,
-      mediaUrl: candidate.url,
-      title: candidate.title,
-      filename,
-      format: candidate.format,
-      mimeType: candidate.mimeType,
-      loadedBytes: 0,
-      totalBytes: candidate.sizeBytes,
-      status: 'queued',
-      createdAt: Date.now(),
-    };
-
-    setDownloads((prev) => [task, ...prev]);
-    void executeDownloadTask(task);
+  function handleAssignSeries(item: MediaItem, seriesName: string) {
+    setLibrary((prev) =>
+      prev.map((m) => (m.id === item.id ? { ...m, customSeriesName: seriesName } : m))
+    );
   }
 
   function handleToggleVault(item: MediaItem) {
@@ -355,38 +207,29 @@ export default function App() {
   }
 
   const navTabs: { id: MainTab; label: string; icon: typeof Film }[] = [
-    { id: 'videos', label: 'Videos', icon: Film },
-    { id: 'folders', label: 'Folders', icon: Folder },
-    { id: 'series', label: 'Series', icon: Clapperboard },
-    { id: 'browser', label: 'Browser', icon: Globe },
-    { id: 'vault', label: 'Vault', icon: Lock },
+    { id: 'library', label: 'Library', icon: Film },
+    { id: 'music', label: 'Music', icon: Music2 },
+    { id: 'browse', label: 'Browse', icon: FolderSearch },
+    { id: 'settings', label: 'Settings', icon: Settings },
   ];
 
   return (
     <div className="min-h-screen bg-[#060807] text-[#ECFDF5] flex flex-col">
-      <input
-        ref={quickImportRef}
-        type="file"
-        multiple
-        accept="video/*,audio/*"
-        className="hidden"
-        onChange={(e) => {
-          void handleImportFiles(e.target.files);
-          e.target.value = '';
-        }}
-      />
-
-      {/* Compact Sticky Top Bar (3-zone contract) */}
+      {/* Compact Sticky Top Bar (No Import Media button) */}
       <header className="sticky top-0 z-30 h-14 px-4 sm:px-6 bg-[#060807]/90 backdrop-blur-md border-b border-[#10B981]/15 flex items-center justify-between gap-8">
         <a
           href="#top"
           onClick={(e) => {
             e.preventDefault();
-            setActiveTab('videos');
+            setActiveTab('library');
+            setLibrarySubTab('videos');
           }}
           className="font-display text-lg font-bold tracking-tight text-[#ECFDF5] whitespace-nowrap shrink-0 flex items-center gap-2"
         >
-          <span className="w-2.5 h-2.5 rounded-sm bg-gradient-to-br from-[#10B981] to-[#D4AF37]" aria-hidden="true" />
+          <span
+            className="w-2.5 h-2.5 rounded-sm bg-gradient-to-br from-[#10B981] to-[#D4AF37]"
+            aria-hidden="true"
+          />
           <span>JM Player</span>
         </a>
 
@@ -406,15 +249,6 @@ export default function App() {
             </button>
           ))}
         </nav>
-
-        <button
-          type="button"
-          onClick={() => quickImportRef.current?.click()}
-          className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-[#10B981] text-[#060807] text-xs font-bold hover:bg-[#059669] flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
-        >
-          <Plus className="w-4 h-4" aria-hidden="true" />
-          <span>Import Media</span>
-        </button>
       </header>
 
       {/* Main Content Area */}
@@ -423,22 +257,23 @@ export default function App() {
           activeMedia && playerMode === 'mini' ? 'pb-40 md:pb-24' : 'pb-24 md:pb-14'
         }`}
       >
-        {activeTab === 'videos' && (
+        {activeTab === 'library' && librarySubTab === 'videos' && (
           <VideosTab
             items={publicLibrary}
             sort={sorts.videos}
             layout={layout}
+            showContinueWatching={showContinueWatching}
             activeMediaId={activeMediaId || undefined}
+            librarySubTab={librarySubTab}
+            onChangeLibrarySubTab={setLibrarySubTab}
             onChangeSort={(next) => updateScopeSort('videos', next)}
             onChangeLayout={handleChangeLayout}
-            onPlay={handlePlayItem}
-            onToggleVault={handleToggleVault}
-            onDelete={(item) => void handleDeleteMedia(item)}
-            onImportFiles={(files) => void handleImportFiles(files)}
+            onPlay={(item) => handlePlayItem(item, false)}
+            onOpenOptions={setActionTargetItem}
           />
         )}
 
-        {activeTab === 'folders' && (
+        {activeTab === 'library' && librarySubTab === 'folders' && (
           <FoldersTab
             items={publicLibrary}
             folderMode={folderMode}
@@ -446,61 +281,71 @@ export default function App() {
             insideSort={sorts.folderInside}
             layout={layout}
             activeMediaId={activeMediaId || undefined}
+            librarySubTab={librarySubTab}
+            onChangeLibrarySubTab={setLibrarySubTab}
             onChangeFolderMode={handleChangeFolderMode}
             onChangeFolderSort={(next) => updateScopeSort('folders', next)}
             onChangeInsideSort={(next) => updateScopeSort('folderInside', next)}
             onChangeLayout={handleChangeLayout}
-            onPlay={handlePlayItem}
-            onToggleVault={handleToggleVault}
-            onDelete={(item) => void handleDeleteMedia(item)}
+            onPlay={(item) => handlePlayItem(item, false)}
+            onOpenOptions={setActionTargetItem}
           />
         )}
 
-        {activeTab === 'series' && (
+        {activeTab === 'library' && librarySubTab === 'series' && (
           <SeriesTab
             items={publicLibrary}
             seriesListSort={sorts.seriesList}
             seriesEpisodesSort={sorts.seriesEpisodes}
             layout={layout}
             activeMediaId={activeMediaId || undefined}
+            librarySubTab={librarySubTab}
+            onChangeLibrarySubTab={setLibrarySubTab}
             onChangeSeriesListSort={(next) => updateScopeSort('seriesList', next)}
             onChangeSeriesEpisodesSort={(next) => updateScopeSort('seriesEpisodes', next)}
             onChangeLayout={handleChangeLayout}
-            onPlay={handlePlayItem}
-            onToggleVault={handleToggleVault}
-            onDelete={(item) => void handleDeleteMedia(item)}
+            onPlay={(item) => handlePlayItem(item, false)}
+            onOpenOptions={setActionTargetItem}
           />
         )}
 
-        {activeTab === 'browser' && (
-          <BrowserTab
-            downloads={downloads}
-            libraryItems={publicLibrary}
-            onStartDownload={handleStartDownload}
-            onRetryDownload={(task) => void executeDownloadTask(task)}
-            onRemoveDownload={(id) => setDownloads((prev) => prev.filter((d) => d.id !== id))}
-            onPlayStreamUrl={handlePlayStreamUrl}
-            onPlaySavedMediaId={(id) => {
-              const found = library.find((m) => m.id === id);
-              if (found) handlePlayItem(found);
-            }}
-          />
-        )}
-
-        {activeTab === 'vault' && (
-          <VaultTab
-            items={vaultLibrary}
-            vaultPin={vaultPin}
-            isUnlocked={vaultUnlocked}
-            sort={sorts.vault}
+        {activeTab === 'music' && (
+          <MusicTab
+            items={publicLibrary}
+            sort={sorts.music}
             layout={layout}
             activeMediaId={activeMediaId || undefined}
-            onSetPin={(pin) => {
+            onChangeSort={(next) => updateScopeSort('music', next)}
+            onChangeLayout={handleChangeLayout}
+            onPlayAudio={(item) => handlePlayItem(item, true)}
+            onOpenOptions={setActionTargetItem}
+          />
+        )}
+
+        {activeTab === 'browse' && (
+          <DeviceBrowseTab
+            libraryItems={publicLibrary}
+            onImportFiles={handleImportFiles}
+            onPlay={(item) => handlePlayItem(item, item.mimeType.startsWith('audio/'))}
+          />
+        )}
+
+        {activeTab === 'settings' && (
+          <SettingsTab
+            showContinueWatching={showContinueWatching}
+            onToggleContinueWatching={handleToggleContinueWatching}
+            vaultItems={vaultLibrary}
+            vaultPin={vaultPin}
+            vaultUnlocked={vaultUnlocked}
+            vaultSort={sorts.vault}
+            layout={layout}
+            activeMediaId={activeMediaId || undefined}
+            onSetVaultPin={(pin) => {
               saveVaultPin(pin);
               setVaultPin(pin);
               setVaultUnlocked(true);
             }}
-            onUnlock={(attempt) => {
+            onUnlockVault={(attempt) => {
               if (attempt === vaultPin) {
                 setVaultUnlocked(true);
                 return true;
@@ -508,19 +353,18 @@ export default function App() {
               return false;
             }}
             onLockVault={() => setVaultUnlocked(false)}
-            onChangeSort={(next) => updateScopeSort('vault', next)}
+            onChangeVaultSort={(next) => updateScopeSort('vault', next)}
             onChangeLayout={handleChangeLayout}
-            onPlay={handlePlayItem}
-            onToggleVault={handleToggleVault}
-            onDelete={(item) => void handleDeleteMedia(item)}
+            onPlay={(item) => handlePlayItem(item, false)}
+            onOpenOptions={setActionTargetItem}
           />
         )}
       </main>
 
-      {/* Mobile Bottom Thumb-Zone Tab Bar (5 tabs, compact height) */}
+      {/* Mobile Bottom Thumb-Zone Tab Bar (4 tabs: Library, Music, Browse, Settings) */}
       <nav
         aria-label="Mobile bottom navigation"
-        className="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-[#060807]/95 backdrop-blur-md border-t border-[#10B981]/15 grid grid-cols-5 h-16 pb-safe"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-[#060807]/95 backdrop-blur-md border-t border-[#10B981]/15 grid grid-cols-4 h-16 pb-safe"
       >
         {navTabs.map((tab) => {
           const Icon = tab.icon;
@@ -544,21 +388,37 @@ export default function App() {
         })}
       </nav>
 
+      {/* 3-Dot Media Options Sheet */}
+      {actionTargetItem && (
+        <MediaActionSheet
+          key={actionTargetItem.id}
+          item={actionTargetItem}
+          availableSeriesNames={availableSeriesNames}
+          onClose={() => setActionTargetItem(null)}
+          onPlay={(item) => handlePlayItem(item, Boolean(item.isAudioOnly))}
+          onRename={handleRenameMedia}
+          onAssignSeries={handleAssignSeries}
+          onToggleVault={handleToggleVault}
+          onDelete={(item) => void handleDeleteMedia(item)}
+        />
+      )}
+
       {/* Unified Cinema Player & Mini-Player */}
       <CinemaPlayer
         media={activeMedia}
         mode={playerMode}
+        initialAudioOnly={openAsAudioOnly}
         onChangeMode={setPlayerMode}
         onClose={() => {
           setActiveMediaId(null);
-          setEphemeralStreamMedia(null);
+          setOpenAsAudioOnly(false);
         }}
         onNext={() => {
           if (!activeMedia) return;
           const pool = activeMedia.isPrivate ? vaultLibrary : publicLibrary;
           const idx = pool.findIndex((m) => m.id === activeMedia.id);
           if (idx >= 0 && idx + 1 < pool.length) {
-            handlePlayItem(pool[idx + 1]);
+            handlePlayItem(pool[idx + 1], openAsAudioOnly);
           }
         }}
         onPrev={() => {
@@ -566,7 +426,7 @@ export default function App() {
           const pool = activeMedia.isPrivate ? vaultLibrary : publicLibrary;
           const idx = pool.findIndex((m) => m.id === activeMedia.id);
           if (idx > 0) {
-            handlePlayItem(pool[idx - 1]);
+            handlePlayItem(pool[idx - 1], openAsAudioOnly);
           }
         }}
         onUpdateProgress={(mediaId, pos, dur) => {

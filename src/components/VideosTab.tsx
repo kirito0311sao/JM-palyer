@@ -1,6 +1,6 @@
-import { FolderPlus, Play, Plus, Search } from 'lucide-react';
-import { useMemo, useRef, useState } from 'react';
-import type { MediaItem, SortConfig, SortField } from '../types/media';
+import { Play, Search } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import type { LibrarySubTab, MediaItem, SortConfig, SortField } from '../types/media';
 import { formatDuration, sortMediaItems } from '../utils/libraryEngine';
 import { MediaCard } from './MediaCard';
 import { SortControlBar } from './SortControlBar';
@@ -9,13 +9,14 @@ interface VideosTabProps {
   items: MediaItem[];
   sort: SortConfig;
   layout: 'list' | 'grid';
+  showContinueWatching: boolean;
   activeMediaId?: string;
+  librarySubTab: LibrarySubTab;
+  onChangeLibrarySubTab: (next: LibrarySubTab) => void;
   onChangeSort: (next: SortConfig) => void;
   onChangeLayout: (next: 'list' | 'grid') => void;
   onPlay: (item: MediaItem) => void;
-  onToggleVault: (item: MediaItem) => void;
-  onDelete: (item: MediaItem) => void;
-  onImportFiles: (files: FileList | null) => void;
+  onOpenOptions: (item: MediaItem) => void;
 }
 
 const VIDEO_SORT_FIELDS: { value: SortField; label: string }[] = [
@@ -30,17 +31,16 @@ export function VideosTab({
   items,
   sort,
   layout,
+  showContinueWatching,
   activeMediaId,
+  librarySubTab,
+  onChangeLibrarySubTab,
   onChangeSort,
   onChangeLayout,
   onPlay,
-  onToggleVault,
-  onDelete,
-  onImportFiles,
+  onOpenOptions,
 }: VideosTabProps) {
   const [query, setQuery] = useState('');
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const folderInputRef = useRef<HTMLInputElement>(null);
 
   const resumeCandidate = useMemo(() => {
     const inProgress = items.filter((i) => i.lastPosition > 0 && i.lastPosition < i.duration - 0.5);
@@ -65,33 +65,10 @@ export function VideosTab({
 
   return (
     <section className="space-y-4">
-      <input
-        ref={fileInputRef}
-        type="file"
-        multiple
-        accept="video/*,audio/*"
-        className="hidden"
-        onChange={(e) => {
-          onImportFiles(e.target.files);
-          e.target.value = '';
-        }}
-      />
-      <input
-        ref={folderInputRef}
-        type="file"
-        multiple
-        webkitdirectory=""
-        className="hidden"
-        onChange={(e) => {
-          onImportFiles(e.target.files);
-          e.target.value = '';
-        }}
-      />
-
-      {resumeCandidate && (
+      {showContinueWatching && resumeCandidate && (
         <div className="relative rounded-2xl overflow-hidden bg-[#111916] border border-[#10B981]/25">
           <div className="grid grid-cols-1 md:grid-cols-12 items-stretch">
-            <div className="md:col-span-5 relative aspect-video md:aspect-auto md:min-h-[160px] bg-[#060807]">
+            <div className="md:col-span-5 relative aspect-video md:aspect-auto md:min-h-[150px] bg-[#060807]">
               {resumeCandidate.poster && (
                 <img
                   src={resumeCandidate.poster}
@@ -115,7 +92,7 @@ export function VideosTab({
                   {formatDuration(resumeCandidate.lastPosition)} / {formatDuration(resumeCandidate.duration)}
                 </p>
               </div>
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => onPlay(resumeCandidate)}
@@ -123,22 +100,6 @@ export function VideosTab({
                 >
                   <Play className="w-4 h-4 fill-current" aria-hidden="true" />
                   <span>{resumeCandidate.lastPosition > 0 ? 'Resume Playback' : 'Play Now'}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="min-h-[44px] px-3.5 py-2 rounded-xl bg-[#17221D] border border-[#10B981]/25 text-[#ECFDF5] text-sm font-medium flex items-center gap-1.5 hover:border-[#10B981]/50 transition-colors whitespace-nowrap shrink-0"
-                >
-                  <Plus className="w-4 h-4 text-[#10B981]" aria-hidden="true" />
-                  <span>Add Files</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => folderInputRef.current?.click()}
-                  className="min-h-[44px] px-3.5 py-2 rounded-xl bg-[#17221D] border border-[#10B981]/25 text-[#ECFDF5] text-sm font-medium flex items-center gap-1.5 hover:border-[#10B981]/50 transition-colors whitespace-nowrap shrink-0"
-                >
-                  <FolderPlus className="w-4 h-4 text-[#D4AF37]" aria-hidden="true" />
-                  <span>Add Folder</span>
                 </button>
               </div>
             </div>
@@ -169,13 +130,15 @@ export function VideosTab({
         layout={layout}
         onChangeLayout={onChangeLayout}
         itemCountLabel={`${filteredSorted.length} videos`}
+        librarySubTab={librarySubTab}
+        onChangeLibrarySubTab={onChangeLibrarySubTab}
       />
 
       {filteredSorted.length === 0 ? (
         <div className="rounded-2xl bg-[#111916] border border-[#10B981]/15 p-8 text-center">
           <p className="text-sm font-medium text-[#ECFDF5]">No matching videos found</p>
           <p className="mt-1 text-xs text-[#94A3B8]">
-            Import local videos or download streams from the Browser tab.
+            Use the Browse tab below to load videos from your device storage.
           </p>
         </div>
       ) : (
@@ -193,8 +156,7 @@ export function VideosTab({
               layout={layout}
               isActive={item.id === activeMediaId}
               onPlay={onPlay}
-              onToggleVault={onToggleVault}
-              onDelete={onDelete}
+              onOpenOptions={onOpenOptions}
             />
           ))}
         </div>

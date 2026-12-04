@@ -1,5 +1,5 @@
 import { ArrowDownAZ, ArrowUpAZ, ArrowUpDown, LayoutGrid, List } from 'lucide-react';
-import type { SortConfig, SortField } from '../types/media';
+import type { LibrarySubTab, SortConfig, SortField } from '../types/media';
 
 interface SortControlBarProps {
   label: string;
@@ -9,7 +9,15 @@ interface SortControlBarProps {
   layout?: 'list' | 'grid';
   onChangeLayout?: (next: 'list' | 'grid') => void;
   itemCountLabel?: string;
+  librarySubTab?: LibrarySubTab;
+  onChangeLibrarySubTab?: (next: LibrarySubTab) => void;
 }
+
+const LIBRARY_SUB_TABS: { id: LibrarySubTab; label: string }[] = [
+  { id: 'videos', label: 'Videos' },
+  { id: 'folders', label: 'Folders' },
+  { id: 'series', label: 'Series' },
+];
 
 export function SortControlBar({
   label,
@@ -19,21 +27,57 @@ export function SortControlBar({
   layout,
   onChangeLayout,
   itemCountLabel,
+  librarySubTab,
+  onChangeLibrarySubTab,
 }: SortControlBarProps) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 py-2 border-b border-[#10B981]/15">
-      <div className="flex items-center gap-2 text-xs text-[#94A3B8]">
-        <ArrowUpDown className="w-3.5 h-3.5 text-[#10B981] shrink-0" aria-hidden="true" />
-        <span className="font-medium text-[#ECFDF5]/80 whitespace-nowrap">{label}</span>
-        {itemCountLabel && (
-          <>
-            <span aria-hidden="true">·</span>
-            <span className="tabular-nums whitespace-nowrap">{itemCountLabel}</span>
-          </>
-        )}
-      </div>
+      {librarySubTab && onChangeLibrarySubTab ? (
+        <div
+          role="tablist"
+          aria-label="Library sections"
+          className="flex items-center gap-1 p-1 rounded-xl bg-[#111916] border border-[#10B981]/20 shrink-0"
+        >
+          {LIBRARY_SUB_TABS.map((tab) => {
+            const active = librarySubTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => onChangeLibrarySubTab(tab.id)}
+                className={`min-h-[34px] px-3 py-1 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
+                  active
+                    ? 'bg-[#10B981] text-[#060807]'
+                    : 'text-[#94A3B8] hover:text-[#ECFDF5]'
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="flex items-center gap-2 text-xs text-[#94A3B8]">
+          <ArrowUpDown className="w-3.5 h-3.5 text-[#10B981] shrink-0" aria-hidden="true" />
+          <span className="font-medium text-[#ECFDF5]/80 whitespace-nowrap">{label}</span>
+          {itemCountLabel && (
+            <>
+              <span aria-hidden="true">·</span>
+              <span className="tabular-nums whitespace-nowrap">{itemCountLabel}</span>
+            </>
+          )}
+        </div>
+      )}
 
       <div className="flex items-center gap-2 shrink-0">
+        {librarySubTab && itemCountLabel && (
+          <span className="hidden sm:inline text-xs text-[#94A3B8] tabular-nums whitespace-nowrap">
+            {itemCountLabel}
+          </span>
+        )}
+
         <label className="sr-only" htmlFor={`sort-select-${label.replace(/\s+/g, '-')}`}>
           {label}
         </label>
